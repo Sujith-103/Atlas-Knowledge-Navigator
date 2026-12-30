@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import math
+import zipfile
 
 import pytest
 from docx import Document as DocxDocument
@@ -9,7 +10,7 @@ from reportlab.pdfgen import canvas
 
 from app.services.chunker import chunk_text
 from app.services.layout3d import compute_3d_layout
-from app.services.parser import DocumentParseError, extract_text
+from app.services.parser import DocumentParseError, extract_text, extract_zip_entries, validate_extension
 
 
 def _make_sample_pdf(lines: list[str]) -> bytes:
@@ -95,3 +96,51 @@ def test_layout3d_produces_real_xyz_and_is_deterministic():
     assert max(ys) - min(ys) > 1.0
     assert max(zs) - min(zs) > 1.0
     assert all(math.isfinite(v) for coords in first.values() for v in coords)
+
+
+def test_zip_extraction_supports_nested_docs_and_skips_unsafe_or_junk():
+    assert validate_extension("bundle.zip", allow_zip=True) == ".zip"
+    pdf_bytes = _make_sample_pdf(["Atlas ZIP test PDF content."])
+    docx_bytes = _make_sample_docx(["Atlas ZIP test DOCX content."])
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("folder/paper.pdf", pdf_bytes)
+        zf.writestr("docs/spec.docx", docx_bytes)
+        zf.writestr("notes.txt", b"Plain note inside zip.")
+        zf.writestr("README.md", b"# Markdown inside zip")
+        zf.writestr("__MACOSX/._paper.pdf", b"macos metadata")
+        zf.writestr("../escape.txt", b"should be skipped")
+        zf.writestr("malware.exe", b"ignored binary")
+        zf.writestr(".hidden.txt", b"ignored dotfile")
+
+    entries = extract_zip_entries("bundle.zip", buf.getvalue())
+    names = [e[0] for e in entries]
+    assert names == [
+        "bundle.zip / paper.pdf",
+        "bundle.zip / spec.docx",
+        "bundle.zip / notes.txt",
+        "bundle.zip / README.md",
+    ]
+    extracted_texts = [extract_text(name, data) for name, _, data in entries]
+    assert "Atlas ZIP test PDF content." in extracted_texts[0]
+    assert "Atlas ZIP test DOCX content." in extracted_texts[1]
+    assert "Plain note inside zip." in extracted_texts[2]
+    assert "Markdown inside zip" in extracted_texts[3]
+
+
+def test_zip_rejects_corrupt_empty_and_oversized():
+    with pytest.raises(DocumentParseError):
+        extract_zip_entries("bad.zip", b"not-a-zip")
+
+    empty_buf = io.BytesIO()
+    with zipfile.ZipFile(empty_buf, "w") as zf:
+        zf.writestr("only_image.png", b"pngdata")
+    with pytest.raises(DocumentParseError):
+        extract_zip_entries("no_docs.zip", empty_buf.getvalue())
+
+    big_buf = io.BytesIO()
+    with zipfile.ZipFile(big_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("huge.txt", b"A" * 2048)
+    with pytest.raises(DocumentParseError):
+        extract_zip_entries("big.zip", big_buf.getvalue(), max_member_bytes=512)

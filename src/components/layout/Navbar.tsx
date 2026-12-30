@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, ArrowUpRight } from "lucide-react";
 import { AtlasLogo } from "@/components/ui/AtlasLogo";
@@ -163,6 +164,13 @@ export function Navbar() {
 
           {/* Right: CTA + Mobile Toggle */}
           <div className="flex items-center gap-2">
+            <Link
+              href="/studio"
+              data-cursor="link"
+              className="hidden rounded-full border border-white/[0.1] bg-white/[0.04] px-3.5 py-1.5 text-[12px] font-medium text-[#CBD5E1] transition-colors hover:border-[#22D3EE]/45 hover:text-[#F8FAFC] sm:inline-flex"
+            >
+              Studio
+            </Link>
             <div className="hidden sm:block">
               <MagneticButton
                 href="#experience"
@@ -243,7 +251,15 @@ export function Navbar() {
                 })}
               </nav>
 
-              <div className="mt-4 border-t border-white/[0.08] pt-4">
+              <div className="mt-4 flex flex-col gap-2 border-t border-white/[0.08] pt-4">
+                <Link
+                  href="/studio"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex w-full items-center justify-center gap-2 rounded-full border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-5 py-2.5 text-sm font-medium text-[#E9D5FF]"
+                >
+                  <span>Open v2.0 Studio</span>
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
                 <a
                   href="#experience"
                   onClick={(e) => {

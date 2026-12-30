@@ -18,10 +18,17 @@ export function NeuralCanvas({ variant = "hero", className }: NeuralCanvasProps)
   const containerRef = useRef<HTMLDivElement>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
   const [inView, setInView] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
   const [webglFailed, setWebglFailed] = useState(false);
   const profile = useMediaProfile();
   const reducedMotion = useReducedMotion();
   const mouseRef = useMousePosition();
+
+  useEffect(() => {
+    const onVis = () => setTabVisible(!document.hidden);
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -66,7 +73,7 @@ export function NeuralCanvas({ variant = "hero", className }: NeuralCanvasProps)
   return (
     <div ref={containerRef} className={className} aria-hidden="true">
       <Canvas
-        frameloop={inView ? (reducedMotion ? "demand" : "always") : "never"}
+        frameloop={inView && tabVisible ? (reducedMotion ? "demand" : "always") : "never"}
         dpr={profile.dpr}
         camera={{ position: [0, 0, isHero ? 10.2 : 10.8], fov: 46, near: 0.1, far: 60 }}
         gl={{

@@ -256,3 +256,9 @@ html.lenis body {
     transform: translateY(100%);
   }
 }
+
+/* Defer layout/paint for off-screen below-the-fold sections */
+.atlas-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 760px;
+}

@@ -2,8 +2,9 @@
 
 import React, { useState, useCallback, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { Box, Network } from "lucide-react";
+import { Box, Network, ArrowUpRight } from "lucide-react";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { DocumentUploadPanel } from "@/components/graph/DocumentUploadPanel";
 import { ATLAS_EASE, ATLAS_VIEWPORT } from "@/lib/animations";
@@ -77,7 +78,7 @@ export function GraphShowcase() {
   return (
     <section
       id="experience"
-      className="relative w-full overflow-hidden bg-transparent py-24 sm:py-32 lg:py-36"
+      className="atlas-cv-auto relative w-full overflow-hidden bg-transparent py-24 sm:py-32 lg:py-36"
     >
       {/* Subtle section boundary glow */}
       <div
@@ -131,37 +132,47 @@ export function GraphShowcase() {
             ))}
           </div>
 
-          <div
-            role="group"
-            aria-label="Graph renderer mode"
-            className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-[#0B1021]/80 p-1 backdrop-blur-md"
-          >
-            <button
-              type="button"
-              onClick={() => setViewMode("3d")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
-                viewMode === "3d"
-                  ? "bg-gradient-to-r from-[#8B5CF6]/35 to-[#22D3EE]/25 text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
-                  : "text-[#94A3B8] hover:text-[#F8FAFC]"
-              )}
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
+            <Link
+              href="/studio"
+              data-cursor="link"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#8B5CF6]/40 bg-[#8B5CF6]/15 px-3.5 py-1.5 text-xs font-medium text-[#E9D5FF] transition-all hover:border-[#22D3EE]/50 hover:bg-[#22D3EE]/15 hover:text-[#F8FAFC]"
             >
-              <Box className="h-3.5 w-3.5" />
-              <span>3D Universe</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("2d")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
-                viewMode === "2d"
-                  ? "bg-gradient-to-r from-[#8B5CF6]/35 to-[#22D3EE]/25 text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
-                  : "text-[#94A3B8] hover:text-[#F8FAFC]"
-              )}
+              <span>Open v2.0 Studio</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+            <div
+              role="group"
+              aria-label="Graph renderer mode"
+              className="inline-flex items-center gap-1 rounded-full border border-white/[0.1] bg-[#0B1021]/80 p-1 backdrop-blur-md"
             >
-              <Network className="h-3.5 w-3.5" />
-              <span>2D Cytoscape</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("3d")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
+                  viewMode === "3d"
+                    ? "bg-gradient-to-r from-[#8B5CF6]/35 to-[#22D3EE]/25 text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                )}
+              >
+                <Box className="h-3.5 w-3.5" />
+                <span>3D Universe</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("2d")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all",
+                  viewMode === "2d"
+                    ? "bg-gradient-to-r from-[#8B5CF6]/35 to-[#22D3EE]/25 text-[#F8FAFC] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]"
+                    : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                )}
+              >
+                <Network className="h-3.5 w-3.5" />
+                <span>2D Cytoscape</span>
+              </button>
+            </div>
           </div>
         </motion.div>
 

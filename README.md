@@ -17,13 +17,14 @@ ATLAS is a cinematic AI-powered knowledge discovery platform combining an intera
 - **Document Upload & Semantic Search (`DocumentUploadPanel.tsx`)**: Multi-file drag-and-drop for PDF, DOCX, TXT, and Markdown with real XHR upload progress, live dependency health badges (`PostgreSQL` + `Ollama`), status polling, deletion, and `pgvector` cosine search. Explicitly displays `DEMO DATASET` when no live database data exists—never mocks uploads or AI extraction.
 
 ### Backend (`backend/`)
-- **FastAPI REST API** (`backend/app/main.py`):
-  - `GET /api/health` — Live PostgreSQL/`pgvector` and Ollama model status.
-  - `POST /api/documents/upload` — Multipart multi-file upload (`.pdf`, `.docx`, `.txt`, `.md`).
-  - `GET /api/documents` / `GET /api/documents/{id}` — List and inspect processing status.
-  - `DELETE /api/documents/{id}` — Cascading deletion + orphaned entity cleanup + 3D layout recompute.
+- **FastAPI REST API** (`backend/app/main.py` & `backend/app/services/v2_routes.py`):
+  - `GET /api/health` — Live PostgreSQL/`pgvector` and Ollama model status (public).
+  - `POST /api/documents/upload` — Multipart multi-file upload (`.pdf`, `.docx`, `.txt`, `.md`, `.zip`) with workspace isolation, SHA-256 content hash, collection & tag metadata, and zip-bomb/traversal defenses.
+  - `GET /api/documents` / `GET /api/documents/{id}` / `POST /api/documents/{id}/extract-graph` / `DELETE /api/documents/{id}` — Workspace-scoped status, re-extraction, and cascading deletion preserving shared entities.
   - `GET /api/graph` — Returns live extracted entities (with XYZ coords and source document provenance) and typed relationships.
   - `POST /api/search` — Semantic retrieval using `pgvector` cosine distance (`<=>`).
+  - **ATLAS v2.0 (`/api/v2/*`)**: filtered graph + facets, relationship provenance inspector, duplicate candidate scoring (`pgvector` SQL), reversible manual entity merge/separate, domain & community clustering, BFS shortest path, experimental knowledge gap detection (`pgvector` SQL), natural-language graph explorer, collections CRUD, document metadata/versioning/reprocessing, and safe deletion.
+- **Security**: Optional `API_KEY` authentication (`X-API-Key` or `Authorization: Bearer`) across all v1 & v2 data endpoints, per-workspace isolation (`X-Atlas-Workspace`, including `UNIQUE (workspace_id, normalized_name)`), UUID validation, filename sanitization, explicit CORS methods/headers, and credential redaction via `sanitize_db_error()`.
 - **Real Ingestion Pipeline**: `pypdf` / `python-docx` / plain text extraction → sentence-aware overlapping chunker → Ollama `nomic-embed-text` (`768`-dim embeddings) → Ollama `qwen2.5:3b` strict JSON-schema entity & relationship extraction → deterministic 3D force-directed XYZ layout → PostgreSQL + `pgvector` HNSW indexes.
 - **Neon PostgreSQL Ready**: `psycopg_pool.ConnectionPool` tuned for scale-to-zero (`min_size=0`, `connect_timeout=12`), automatic `sslmode=require` on `*.neon.tech`, `prepare_threshold=None` on `-pooler` endpoints, optional `DATABASE_URL_UNPOOLED` for direct DDL migrations, and `sanitize_db_error()` credential redaction.
 
@@ -114,7 +115,7 @@ npm run dev
 | Frontend Browser QA (`1920`, `1440`, `1024`, `768`, `390`) | Passed | 0 console/hydration/WebGL errors, 0 horizontal overflow |
 | Backend unit tests (PDF/DOCX/TXT/MD, chunker, 3D layout, Neon SSL/redaction) | Passed | Real `reportlab` → `pypdf` and `python-docx` tests |
 | Live Ollama PDF → `nomic-embed-text` (`768`-dim) → `qwen2.5:3b` extraction | Passed | Extracted 8 entities, 7 relationships, 3D XYZ coordinates |
-| Live Neon PostgreSQL E2E persistence / semantic search / deletion cleanup | **Pending credentials** | `backend/.env` has blank `DATABASE_URL`; API honestly returns HTTP `503` until configured |
+| Live Neon PostgreSQL E2E persistence / v2.0 Studio / semantic search / deletion cleanup | Passed | Connected to Neon PostgreSQL 17 (`pgvector 0.8.7`); migrations `001`–`003` applied |
 
 Run tests yourself:
 ```bash

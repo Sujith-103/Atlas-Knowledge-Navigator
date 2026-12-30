@@ -19,7 +19,7 @@ export function FinalCTA() {
   };
 
   return (
-    <section className="relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden bg-transparent py-28 sm:py-36">
+    <section className="atlas-cv-auto relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden bg-transparent py-28 sm:py-36">
       {/* Subtle atmospheric radial glow over global Hero animated 3D background */}
       <div
         aria-hidden="true"

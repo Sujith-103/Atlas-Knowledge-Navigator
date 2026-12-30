@@ -16,27 +16,27 @@ export interface MediaProfile {
 const PROFILES: Record<DeviceTier, MediaProfile> = {
   desktop: {
     tier: "desktop",
-    nodeCount: 240,
-    ambientParticles: 1800,
-    maxDistance: 1.55,
-    maxConnectionsPerNode: 5,
-    dpr: [1, 1.75],
-  },
-  tablet: {
-    tier: "tablet",
-    nodeCount: 150,
-    ambientParticles: 950,
-    maxDistance: 1.85,
+    nodeCount: 180,
+    ambientParticles: 1100,
+    maxDistance: 1.65,
     maxConnectionsPerNode: 4,
     dpr: [1, 1.5],
   },
+  tablet: {
+    tier: "tablet",
+    nodeCount: 110,
+    ambientParticles: 600,
+    maxDistance: 1.95,
+    maxConnectionsPerNode: 4,
+    dpr: [1, 1.35],
+  },
   mobile: {
     tier: "mobile",
-    nodeCount: 84,
-    ambientParticles: 450,
-    maxDistance: 2.25,
+    nodeCount: 64,
+    ambientParticles: 300,
+    maxDistance: 2.3,
     maxConnectionsPerNode: 3,
-    dpr: [1, 1.25],
+    dpr: [1, 1.15],
   },
 };
 

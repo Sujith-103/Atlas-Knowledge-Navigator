@@ -13,9 +13,22 @@ export function LoadingScreen() {
   useEffect(() => {
     if (reducedMotion) return;
 
+    let alreadySeen = false;
+    try {
+      alreadySeen = window.sessionStorage.getItem("atlas_loader_seen") === "1";
+    } catch {
+      alreadySeen = false;
+    }
+
+    if (alreadySeen) {
+      const fastId = requestAnimationFrame(() => setVisible(false));
+      return () => cancelAnimationFrame(fastId);
+    }
+
     const start = performance.now();
-    const duration = 950;
+    const duration = 360;
     let rafId = 0;
+    let hideTimer = 0;
 
     const tick = (now: number) => {
       const elapsed = now - start;
@@ -26,12 +39,20 @@ export function LoadingScreen() {
       if (pct < 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        window.setTimeout(() => setVisible(false), 180);
+        try {
+          window.sessionStorage.setItem("atlas_loader_seen", "1");
+        } catch {
+          // ignore storage quota errors
+        }
+        hideTimer = window.setTimeout(() => setVisible(false), 40);
       }
     };
 
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (hideTimer) window.clearTimeout(hideTimer);
+    };
   }, [reducedMotion]);
 
   const shouldShow = visible && !reducedMotion;
@@ -42,8 +63,8 @@ export function LoadingScreen() {
         <motion.div
           key="atlas-loader"
           initial={{ opacity: 1 }}
-          exit={{ opacity: 0, filter: "blur(6px)" }}
-          transition={{ duration: 0.55, ease: ATLAS_EASE }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.24, ease: ATLAS_EASE }}
           aria-hidden="true"
           className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-[#050711]"
         >

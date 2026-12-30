@@ -28,7 +28,7 @@ import type {
 } from "@/lib/graph-types";
 import { cn } from "@/lib/utils";
 
-const ACCEPTED_EXT = [".pdf", ".docx", ".txt", ".md"];
+const ACCEPTED_EXT = [".pdf", ".docx", ".txt", ".md", ".zip"];
 
 interface DocumentUploadPanelProps {
   onGraphUpdated: () => void;
@@ -119,7 +119,7 @@ export function DocumentUploadPanel({
     });
     if (invalid.length > 0) {
       setUploadError(
-        `Unsupported file(s): ${invalid.map((f) => f.name).join(", ")}. Allowed: PDF, DOCX, TXT, MD.`
+        `Unsupported file(s): ${invalid.map((f) => f.name).join(", ")}. Allowed: PDF, DOCX, TXT, MD, ZIP.`
       );
       return;
     }
@@ -175,7 +175,7 @@ export function DocumentUploadPanel({
   };
 
   return (
-    <div className="mb-8 rounded-3xl border border-white/[0.1] bg-[#070B18]/82 p-5 shadow-[0_24px_70px_-30px_rgba(0,0,0,0.8)] backdrop-blur-2xl sm:p-6">
+    <div className="mb-8 w-full min-w-0 overflow-hidden rounded-3xl border border-white/[0.1] bg-[#070B18]/82 p-4 shadow-[0_24px_70px_-30px_rgba(0,0,0,0.8)] backdrop-blur-2xl sm:p-6">
       {/* Header + live dependency status */}
       <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
@@ -183,7 +183,7 @@ export function DocumentUploadPanel({
             Document Ingestion Pipeline
           </h3>
           <p className="mt-0.5 text-xs text-[#94A3B8]">
-            Upload PDF, DOCX, TXT, or Markdown files to extract entities, relationships, and pgvector embeddings.
+            Upload PDF, DOCX, TXT, Markdown, or ZIP archives to extract entities, relationships, and pgvector embeddings.
           </p>
         </div>
 
@@ -260,9 +260,9 @@ export function DocumentUploadPanel({
         </div>
       )}
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-[1.05fr_1fr]">
+      <div className="mt-5 grid min-w-0 gap-5 lg:grid-cols-[1.05fr_1fr]">
         {/* Dropzone */}
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -311,7 +311,7 @@ export function DocumentUploadPanel({
                 : "Drop documents here or click to browse"}
             </p>
             <p className="mt-1 font-mono text-[10px] tracking-[0.12em] text-[#64748B] uppercase">
-              PDF • DOCX • TXT • MD (Multiple files supported)
+              PDF • DOCX • TXT • MD • ZIP (Multiple files supported)
             </p>
 
             {uploadProgress !== null && (
@@ -332,8 +332,8 @@ export function DocumentUploadPanel({
           )}
 
           {/* Semantic vector search (pgvector) */}
-          <form onSubmit={handleSearch} className="flex gap-2">
-            <div className="relative flex-1">
+          <form onSubmit={handleSearch} className="flex w-full min-w-0 gap-2">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]" />
               <input
                 type="text"
@@ -341,13 +341,13 @@ export function DocumentUploadPanel({
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Semantic search via pgvector…"
                 aria-label="Semantic search uploaded documents"
-                className="h-9 w-full rounded-full border border-white/[0.1] bg-white/[0.03] pl-9 pr-3 text-xs text-[#F8FAFC] placeholder-[#64748B] focus:border-[#22D3EE]/50 focus:outline-none"
+                className="h-9 w-full min-w-0 rounded-full border border-white/[0.1] bg-white/[0.03] pl-9 pr-3 text-xs text-[#F8FAFC] placeholder-[#64748B] focus:border-[#22D3EE]/50 focus:outline-none"
               />
             </div>
             <button
               type="submit"
               disabled={searching || !health?.database.connected}
-              className="rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-xs font-medium text-[#F8FAFC] transition-colors hover:border-[#22D3EE]/50 hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-45"
+              className="shrink-0 rounded-full border border-white/[0.12] bg-white/[0.06] px-4 text-xs font-medium text-[#F8FAFC] transition-colors hover:border-[#22D3EE]/50 hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-45"
             >
               {searching ? "Searching…" : "Search"}
             </button>
@@ -399,7 +399,7 @@ export function DocumentUploadPanel({
         </div>
 
         {/* Document List & Live Status */}
-        <div className="flex min-h-[144px] flex-col rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
+        <div className="flex min-h-[144px] min-w-0 flex-col rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#94A3B8]">
               Indexed Documents ({documents.length})
@@ -418,10 +418,10 @@ export function DocumentUploadPanel({
                   key={doc.id}
                   className="rounded-xl border border-white/[0.07] bg-[#0B1021]/85 px-3 py-2.5"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                  <div className="flex min-w-0 items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium text-[#F8FAFC]">{doc.filename}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-[#64748B]">
+                      <p className="mt-0.5 break-words font-mono text-[10px] text-[#64748B]">
                         {formatBytes(doc.file_size)} • {doc.chunk_count} chunks •{" "}
                         {doc.entity_count} entities • {doc.relationship_count} edges
                       </p>
@@ -430,16 +430,16 @@ export function DocumentUploadPanel({
                       type="button"
                       onClick={() => void handleDelete(doc.id)}
                       aria-label={`Delete ${doc.filename}`}
-                      className="rounded-lg p-1 text-[#64748B] transition-colors hover:bg-rose-500/15 hover:text-rose-300"
+                      className="shrink-0 rounded-lg p-1 text-[#64748B] transition-colors hover:bg-rose-500/15 hover:text-rose-300"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1.5 font-mono text-[10px]",
+                        "inline-flex min-w-0 items-center gap-1.5 break-words font-mono text-[10px]",
                         doc.status === "completed"
                           ? "text-emerald-300"
                           : doc.status === "failed"

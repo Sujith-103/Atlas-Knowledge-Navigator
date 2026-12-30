@@ -51,7 +51,7 @@ def compute_3d_layout(
     k = radius * math.pow(1.0 / max(n, 1), 1.0 / 3.0) * 1.15
     temp = radius * 0.22
 
-    for step in range(iterations):
+    for _step in range(iterations):
         disp = [[0.0, 0.0, 0.0] for _ in range(n)]
 
         # Pairwise repulsion

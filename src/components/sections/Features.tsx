@@ -239,7 +239,7 @@ export function Features() {
   return (
     <section
       id="features"
-      className="relative w-full overflow-hidden bg-transparent py-24 sm:py-32 lg:py-36"
+      className="atlas-cv-auto relative w-full overflow-hidden bg-transparent py-24 sm:py-32 lg:py-36"
     >
       <div
         aria-hidden="true"

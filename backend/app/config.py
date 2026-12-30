@@ -20,11 +20,14 @@ class Settings(BaseSettings):
     ollama_embed_model: str = "nomic-embed-text"
     embedding_dim: int = 768
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    api_key: str = ""
     max_upload_mb: int = 25
+    max_zip_mb: int = 50
+    max_zip_files: int = 25
     chunk_size: int = 900
     chunk_overlap: int = 150
     embed_batch_size: int = 16
-    max_graph_chunks: int = 12
+    max_graph_chunks: int = 8
 
     @property
     def cors_origin_list(self) -> list[str]:

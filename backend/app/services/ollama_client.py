@@ -64,6 +64,8 @@ Given a passage from an uploaded document, extract the most meaningful entities/
 Rules:
 - Return strictly valid JSON matching the schema.
 - Extract 3 to 10 concise, specific entities (canonical singular names, 1 to 4 words each).
+- Extract 2 to 10 grounded relationships connecting the extracted entities whenever stated in the passage.
+- Include a short verbatim `evidence` sentence fragment from the passage for each relationship when available.
 - Allowed categories: core, discipline, architecture, frontier, concept, person, organization, method, technology.
 - Every relationship's source and target MUST match the exact name of an extracted entity in the same response.
 - Relation labels must be short lowercase verbs or phrases (1 to 3 words, e.g. "powers", "uses", "depends on", "created by").
@@ -189,21 +191,30 @@ class OllamaClient:
         return all_embeddings
 
     async def extract_graph(self, chunk_text: str) -> ChunkExtractionResult:
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        passage = _sanitize_text_for_ollama(chunk_text, max_chars=1200)
+        timeout = httpx.Timeout(180.0, connect=10.0, write=30.0, pool=30.0)
+        async with httpx.AsyncClient(timeout=timeout) as client:
             res = await client.post(
                 f"{self.base_url}/api/chat",
                 json={
                     "model": self.llm_model,
                     "stream": False,
                     "format": EXTRACTION_SCHEMA,
-                    "options": {"temperature": 0.1, "num_ctx": 4096},
+                    "options": {
+                        "temperature": 0.1,
+                        "num_ctx": 2048,
+                        "num_predict": 800,
+                    },
                     "messages": [
                         {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": f"Passage:\n{chunk_text}"},
+                        {"role": "user", "content": f"Passage:\n{passage}"},
                     ],
                 },
             )
-            res.raise_for_status()
+            if res.status_code >= 400:
+                raise RuntimeError(
+                    f"Ollama /api/chat HTTP {res.status_code}: {res.text[:300]}"
+                )
             raw_content = res.json().get("message", {}).get("content", "")
 
         try:

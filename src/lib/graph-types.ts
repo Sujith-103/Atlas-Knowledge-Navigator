@@ -20,6 +20,10 @@ export interface GraphNode3D {
   cluster: string;
   position: { x: number; y: number; z: number };
   sourceDocuments?: string[];
+  documentIds?: string[];
+  collections?: string[];
+  aliases?: string[];
+  originalLabels?: string[];
 }
 
 export interface GraphEdge3D {
@@ -28,13 +32,202 @@ export interface GraphEdge3D {
   target: string;
   relation: string;
   weight: number;
-  evidence?: string;
+  confidence?: number;
+  description?: string;
+  evidence?: string | null;
+  document_id?: string;
+  source_document?: string;
+  created_at?: string | null;
+}
+
+export interface GraphFacets {
+  node_types: string[];
+  relation_types: string[];
+  clusters: string[];
+  collections: string[];
 }
 
 export interface GraphPayload {
   source: "demo" | "live";
+  workspace_id?: string;
   nodes: GraphNode3D[];
   edges: GraphEdge3D[];
+  facets?: GraphFacets;
+}
+
+export interface V2DocumentRecord extends DocumentRecord {
+  collection: string;
+  tags: string[];
+  version: number;
+  content_hash: string | null;
+  workspace_id: string;
+  previous_version_id: string | null;
+}
+
+export interface CollectionRecord {
+  id: string;
+  name: string;
+  description: string;
+  color: string;
+  document_count: number;
+  created_at: string | null;
+}
+
+export interface RelationshipDetail {
+  id: string;
+  source: { id: string; label: string; category: string; cluster: string };
+  target: { id: string; label: string; category: string; cluster: string };
+  relation: string;
+  description: string;
+  confidence: number;
+  weight: number;
+  evidence: string | null;
+  document_id: string;
+  source_document: string;
+  document_collection: string;
+  document_version: number;
+  extracted_at: string | null;
+}
+
+export interface DuplicateCandidate {
+  entity_a_id: string;
+  entity_a_label: string;
+  entity_a_category: string;
+  entity_b_id: string;
+  entity_b_label: string;
+  entity_b_category: string;
+  lexical_score: number;
+  semantic_similarity: number;
+  combined_score: number;
+  same_category: boolean;
+  reasons: string[];
+  recommendation: "review_merge" | "verify_manually";
+}
+
+export interface EntityMergeRecord {
+  id: string;
+  canonical_entity_id: string;
+  canonical_label: string;
+  merged_entity_id: string;
+  merged_label: string;
+  reason: string;
+  similarity: number | null;
+  created_at: string | null;
+}
+
+export interface ClusterSummary {
+  id: string;
+  name: string;
+  mode: "domain" | "community";
+  color: string;
+  node_count: number;
+  node_ids: string[];
+  internal_edges: number;
+  bridge_edges: number;
+  density: number;
+}
+
+export interface CrossClusterEdge {
+  edge_id: string;
+  source: string;
+  target: string;
+  relation: string;
+  source_cluster: string;
+  target_cluster: string;
+}
+
+export interface ClustersPayload {
+  workspace_id: string;
+  domain_clusters: ClusterSummary[];
+  communities: ClusterSummary[];
+  cross_cluster_edges: CrossClusterEdge[];
+}
+
+export interface ShortestPathResult {
+  found: boolean;
+  node_ids: string[];
+  edge_ids: string[];
+  hops: number;
+  steps: Array<{
+    from_id: string;
+    from_label: string;
+    relation: string;
+    to_id: string;
+    to_label: string;
+    edge_id: string;
+    evidence: string;
+  }>;
+}
+
+export interface ExplorerCitation {
+  kind: "relationship" | "entity" | "document_chunk";
+  id: string;
+  label: string;
+  snippet: string;
+}
+
+export interface ExplorerQueryResult {
+  intent: string;
+  query: string;
+  explanation: string;
+  node_ids: string[];
+  edge_ids: string[];
+  path?: ShortestPathResult;
+  citations: ExplorerCitation[];
+  focus_node_id: string | null;
+  grounded: boolean;
+}
+
+export interface KnowledgeGapsPayload {
+  workspace_id: string;
+  experimental: boolean;
+  isolated_nodes: Array<{
+    node_id: string;
+    label: string;
+    cluster: string;
+    category: string;
+    kind: "verified_observation";
+    reason: string;
+  }>;
+  weakly_connected_clusters: Array<{
+    cluster: string;
+    node_count: number;
+    bridge_edges: number;
+    node_ids: string[];
+    kind: "verified_observation";
+    reason: string;
+  }>;
+  low_evidence_concepts: Array<{
+    node_id: string;
+    label: string;
+    documents_indexed: number;
+    confidence: number;
+    kind: "verified_observation";
+    reason: string;
+  }>;
+  missing_relationship_suggestions: Array<{
+    source_id: string;
+    source_label: string;
+    target_id: string;
+    target_label: string;
+    similarity: number;
+    kind: "algorithmic_suggestion";
+    disclaimer: string;
+  }>;
+  low_coverage_topics: Array<{
+    cluster: string;
+    node_count: number;
+    avg_docs: number;
+    kind: "algorithmic_suggestion";
+    reason: string;
+  }>;
+  summary: {
+    total_nodes: number;
+    total_edges: number;
+    isolated_count: number;
+    weak_cluster_count: number;
+    suggestion_count: number;
+  };
 }
 
 export interface DocumentRecord {

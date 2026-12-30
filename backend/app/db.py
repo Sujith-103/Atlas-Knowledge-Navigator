@@ -17,7 +17,8 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-MIGRATION_PATH = Path(__file__).resolve().parent / "migrations" / "001_init.sql"
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+MIGRATION_PATH = MIGRATIONS_DIR / "001_init.sql"
 
 _pool: ConnectionPool | None = None
 _pool_lock = Lock()
@@ -76,7 +77,7 @@ def _get_pool() -> ConnectionPool:
                 _pool = ConnectionPool(
                     conninfo=url,
                     min_size=0,
-                    max_size=8,
+                    max_size=16,
                     max_idle=120,
                     timeout=20,
                     reconnect_timeout=15,
@@ -97,8 +98,8 @@ def close_pool() -> None:
         if _pool is not None:
             try:
                 _pool.close(timeout=5)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("Ignoring pool close error during shutdown: %s", sanitize_db_error(exc))
             _pool = None
 
 
@@ -142,13 +143,13 @@ def check_database() -> tuple[bool, bool, str | None]:
 
 
 def apply_migrations() -> None:
-    """Safely apply idempotent SQL migrations using direct URL when available."""
+    """Safely apply all ordered SQL migrations idempotently using direct URL when available."""
     raw_url = settings.migration_database_url
     url = normalize_database_url(raw_url)
     if not url:
         raise RuntimeError("DATABASE_URL is not configured for migrations.")
 
-    sql = MIGRATION_PATH.read_text(encoding="utf-8")
+    sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
     connect_kwargs: dict[str, object] = {
         "autocommit": True,
         "connect_timeout": 15,
@@ -161,8 +162,10 @@ def apply_migrations() -> None:
 
     with psycopg.connect(url, **connect_kwargs) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql)
-    logger.info("Schema migrations applied successfully.")
+            for sql_file in sql_files:
+                cur.execute(sql_file.read_text(encoding="utf-8"))
+                logger.info("Applied migration %s", sql_file.name)
+    logger.info("All %d schema migrations applied successfully.", len(sql_files))
 
 
 def verify_schema() -> dict[str, object]:
