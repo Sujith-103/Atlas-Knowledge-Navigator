@@ -1,0 +1,279 @@
+from __future__ import annotations
+
+import hashlib
+import uuid
+
+from app.config import settings
+from app.db import get_conn
+from app.services.chunker import chunk_text
+from app.services.layout3d import compute_3d_layout
+from app.services.ollama_client import (
+    normalize_entity_name,
+    ollama_client,
+    slugify_entity_id,
+)
+from app.services.parser import extract_text
+
+
+def _update_doc(
+    doc_id: str,
+    *,
+    status: str,
+    stage: str,
+    progress: int,
+    chunk_count: int | None = None,
+    entity_count: int | None = None,
+    relationship_count: int | None = None,
+    error_message: str | None = None,
+) -> None:
+    sets = ["status = %s", "stage = %s", "progress = %s", "updated_at = NOW()"]
+    params: list[object] = [status, stage, progress]
+    if chunk_count is not None:
+        sets.append("chunk_count = %s")
+        params.append(chunk_count)
+    if entity_count is not None:
+        sets.append("entity_count = %s")
+        params.append(entity_count)
+    if relationship_count is not None:
+        sets.append("relationship_count = %s")
+        params.append(relationship_count)
+    if error_message is not None:
+        sets.append("error_message = %s")
+        params.append(error_message)
+    params.append(doc_id)
+
+    with get_conn(register_pgvector=False) as conn:
+        with conn.cursor() as cur:
+            cur.execute(f"UPDATE documents SET {', '.join(sets)} WHERE id = %s", params)
+
+
+def _recompute_and_store_3d_layout() -> None:
+    with get_conn(register_pgvector=False) as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM entities ORDER BY id")
+            node_ids = [row["id"] for row in cur.fetchall()]
+            if not node_ids:
+                return
+            cur.execute("SELECT source_id, target_id FROM relationships")
+            edges = [(row["source_id"], row["target_id"]) for row in cur.fetchall()]
+            coords = compute_3d_layout(node_ids, edges)
+            for nid, (x, y, z) in coords.items():
+                cur.execute(
+                    "UPDATE entities SET pos_x = %s, pos_y = %s, pos_z = %s, updated_at = NOW() WHERE id = %s",
+                    (x, y, z, nid),
+                )
+
+
+def _rel_id(source_id: str, target_id: str, relation: str, doc_id: str) -> str:
+    digest = hashlib.sha1(f"{source_id}|{target_id}|{relation}|{doc_id}".encode("utf-8")).hexdigest()[:12]
+    return f"rel-{digest}"
+
+
+async def process_document_pipeline(doc_id: str, filename: str, raw_bytes: bytes) -> None:
+    """Full real ingestion pipeline: extract -> chunk -> embed -> LLM graph extract -> persist."""
+    try:
+        _update_doc(
+            doc_id,
+            status="extracting",
+            stage="Extracting text",
+            progress=12,
+        )
+        text = extract_text(filename, raw_bytes)
+        chunks = chunk_text(
+            text,
+            chunk_size=settings.chunk_size,
+            overlap=settings.chunk_overlap,
+        )
+        if not chunks:
+            raise ValueError(f"Document '{filename}' produced zero chunks.")
+
+        _update_doc(
+            doc_id,
+            status="embedding",
+            stage=f"Embedding {len(chunks)} chunks via {settings.ollama_embed_model}",
+            progress=30,
+            chunk_count=len(chunks),
+        )
+        chunk_embeddings = await ollama_client.embed_texts([c.content for c in chunks])
+        if chunk_embeddings and len(chunk_embeddings[0]) != settings.embedding_dim:
+            raise RuntimeError(
+                f"Embedding dimension mismatch: expected {settings.embedding_dim}, got {len(chunk_embeddings[0])}."
+            )
+
+        chunk_ids: list[str] = []
+        with get_conn(register_pgvector=True) as conn:
+            with conn.cursor() as cur:
+                for chunk, emb in zip(chunks, chunk_embeddings):
+                    cid = str(uuid.uuid4())
+                    chunk_ids.append(cid)
+                    cur.execute(
+                        """
+                        INSERT INTO document_chunks (id, document_id, chunk_index, content, char_start, char_end, embedding)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (cid, doc_id, chunk.index, chunk.content, chunk.char_start, chunk.char_end, emb),
+                    )
+
+        _update_doc(
+            doc_id,
+            status="extracting_graph",
+            stage=f"Extracting entities via {settings.ollama_llm_model}",
+            progress=52,
+        )
+
+        # Extract structured entities & relationships per chunk
+        merged_entities: dict[str, dict] = {}
+        entity_chunk_links: set[tuple[str, str]] = set()
+        merged_rels: dict[tuple[str, str, str], dict] = {}
+
+        for idx, (chunk, cid) in enumerate(zip(chunks, chunk_ids)):
+            pct = 52 + int(((idx + 1) / max(len(chunks), 1)) * 34)
+            _update_doc(
+                doc_id,
+                status="extracting_graph",
+                stage=f"Extracting graph ({idx + 1}/{len(chunks)}) via {settings.ollama_llm_model}",
+                progress=min(pct, 88),
+            )
+            result = await ollama_client.extract_graph(chunk.content)
+
+            for ent in result.entities:
+                norm = normalize_entity_name(ent.name)
+                eid = slugify_entity_id(ent.name)
+                if norm not in merged_entities:
+                    merged_entities[norm] = {
+                        "id": eid,
+                        "normalized_name": norm,
+                        "label": ent.name,
+                        "category": ent.category,
+                        "summary": ent.summary,
+                        "cluster": ent.cluster,
+                        "confidence": ent.confidence,
+                        "mentions": 1,
+                    }
+                else:
+                    merged_entities[norm]["mentions"] += 1
+                    merged_entities[norm]["confidence"] = max(
+                        merged_entities[norm]["confidence"], ent.confidence
+                    )
+                    if len(ent.summary) > len(merged_entities[norm]["summary"]):
+                        merged_entities[norm]["summary"] = ent.summary
+                entity_chunk_links.add((eid, cid))
+
+            for rel in result.relationships:
+                s_id = slugify_entity_id(rel.source)
+                t_id = slugify_entity_id(rel.target)
+                key = (s_id, t_id, rel.relation)
+                if key not in merged_rels:
+                    merged_rels[key] = {
+                        "source_id": s_id,
+                        "target_id": t_id,
+                        "relation": rel.relation,
+                        "evidence": rel.evidence,
+                        "weight": rel.weight,
+                    }
+
+        # Embed unique entity descriptions via dedicated embedding model
+        entity_list = list(merged_entities.values())
+        entity_embeddings: list[list[float]] = []
+        if entity_list:
+            entity_texts = [f"{e['label']}: {e['summary']}" for e in entity_list]
+            entity_embeddings = await ollama_client.embed_texts(entity_texts)
+
+        with get_conn(register_pgvector=True) as conn:
+            with conn.cursor() as cur:
+                for ent, emb in zip(entity_list, entity_embeddings):
+                    cur.execute(
+                        """
+                        INSERT INTO entities (id, normalized_name, label, category, summary, cluster, confidence, embedding)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (normalized_name) DO UPDATE SET
+                            summary = CASE
+                                WHEN length(EXCLUDED.summary) > length(entities.summary)
+                                THEN EXCLUDED.summary
+                                ELSE entities.summary
+                            END,
+                            confidence = GREATEST(entities.confidence, EXCLUDED.confidence),
+                            embedding = EXCLUDED.embedding,
+                            updated_at = NOW()
+                        RETURNING id
+                        """,
+                        (
+                            ent["id"],
+                            ent["normalized_name"],
+                            ent["label"],
+                            ent["category"],
+                            ent["summary"],
+                            ent["cluster"],
+                            ent["confidence"],
+                            emb,
+                        ),
+                    )
+                    canonical_id = cur.fetchone()["id"]
+                    ent["canonical_id"] = canonical_id
+
+                    cur.execute(
+                        """
+                        INSERT INTO entity_documents (entity_id, document_id, mention_count)
+                        VALUES (%s, %s, %s)
+                        ON CONFLICT (entity_id, document_id) DO UPDATE SET
+                            mention_count = entity_documents.mention_count + EXCLUDED.mention_count
+                        """,
+                        (canonical_id, doc_id, ent["mentions"]),
+                    )
+
+                id_map = {e["id"]: e["canonical_id"] for e in entity_list}
+                for raw_eid, cid in entity_chunk_links:
+                    if raw_eid in id_map:
+                        cur.execute(
+                            """
+                            INSERT INTO entity_chunks (entity_id, chunk_id)
+                            VALUES (%s, %s)
+                            ON CONFLICT DO NOTHING
+                            """,
+                            (id_map[raw_eid], cid),
+                        )
+
+                inserted_rels = 0
+                for rel in merged_rels.values():
+                    src_id = id_map.get(rel["source_id"])
+                    tgt_id = id_map.get(rel["target_id"])
+                    if not src_id or not tgt_id or src_id == tgt_id:
+                        continue
+                    rid = _rel_id(src_id, tgt_id, rel["relation"], doc_id)
+                    cur.execute(
+                        """
+                        INSERT INTO relationships (id, source_id, target_id, relation, evidence, weight, document_id)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (source_id, target_id, relation, document_id) DO NOTHING
+                        """,
+                        (rid, src_id, tgt_id, rel["relation"], rel["evidence"], rel["weight"], doc_id),
+                    )
+                    inserted_rels += 1
+
+        _update_doc(
+            doc_id,
+            status="extracting_graph",
+            stage="Computing 3D knowledge layout",
+            progress=94,
+            entity_count=len(entity_list),
+            relationship_count=inserted_rels,
+        )
+        _recompute_and_store_3d_layout()
+
+        _update_doc(
+            doc_id,
+            status="completed",
+            stage="Completed",
+            progress=100,
+            chunk_count=len(chunks),
+            entity_count=len(entity_list),
+            relationship_count=inserted_rels,
+        )
+    except Exception as exc:
+        _update_doc(
+            doc_id,
+            status="failed",
+            stage="Processing failed",
+            progress=100,
+            error_message=str(exc),
+        )

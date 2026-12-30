@@ -1,0 +1,258 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-atlas-bg: #050711;
+  --color-atlas-bg-secondary: #090d1b;
+  --color-atlas-surface: #101629;
+  --color-atlas-glass: rgba(255, 255, 255, 0.045);
+  --color-atlas-purple: #8b5cf6;
+  --color-atlas-blue: #3b82f6;
+  --color-atlas-cyan: #22d3ee;
+  --color-atlas-text: #f8fafc;
+  --color-atlas-muted: #94a3b8;
+  --color-atlas-border: rgba(255, 255, 255, 0.09);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --atlas-bg: #050711;
+  --atlas-bg-secondary: #090d1b;
+  --atlas-surface: #101629;
+  --atlas-glass: rgba(255, 255, 255, 0.045);
+  --atlas-purple: #8b5cf6;
+  --atlas-blue: #3b82f6;
+  --atlas-cyan: #22d3ee;
+  --atlas-text: #f8fafc;
+  --atlas-muted: #94a3b8;
+  --atlas-border: rgba(255, 255, 255, 0.09);
+}
+
+html {
+  background-color: var(--atlas-bg);
+  color: var(--atlas-text);
+  overflow-x: clip;
+  scroll-behavior: auto;
+}
+
+body {
+  background-color: var(--atlas-bg);
+  color: var(--atlas-text);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+  color: #f8fafc;
+}
+
+/* Custom cursor enabled only on precise pointer devices */
+@media (hover: hover) and (pointer: fine) {
+  body.has-custom-cursor,
+  body.has-custom-cursor a,
+  body.has-custom-cursor button,
+  body.has-custom-cursor [role="button"] {
+    cursor: none;
+  }
+
+  body.has-custom-cursor input,
+  body.has-custom-cursor textarea,
+  body.has-custom-cursor [contenteditable="true"] {
+    cursor: text;
+  }
+}
+
+/* Refined typography utilities */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.atlas-gradient-text {
+  background: linear-gradient(120deg, #a78bfa 0%, #60a5fa 48%, #22d3ee 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.atlas-gradient-text-animated {
+  background: linear-gradient(
+    115deg,
+    #c4b5fd 0%,
+    #8b5cf6 28%,
+    #3b82f6 54%,
+    #22d3ee 80%,
+    #c4b5fd 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: atlas-shimmer 10s ease-in-out infinite;
+}
+
+@keyframes atlas-shimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Glass surfaces */
+.atlas-glass {
+  background: rgba(16, 22, 41, 0.56);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.atlas-glass-subtle {
+  background: rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+/* Subtle noise grain overlay for cinematic texture */
+.atlas-noise {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+/* Subtle atmospheric grid */
+.atlas-grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.028) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 50%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 50%, #000 35%, transparent 100%);
+}
+
+/* Pulse dot for status badges */
+@keyframes atlas-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+.atlas-pulse-dot {
+  animation: atlas-pulse 2.4s ease-in-out infinite;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #050711;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(34, 211, 238, 0.55);
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid rgba(34, 211, 238, 0.7);
+  outline-offset: 2px;
+}
+
+/* Lenis smooth scroll baseline */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-gradient-text-animated,
+  .atlas-pulse-dot {
+    animation: none !important;
+  }
+}
+
+/* GlassCard mouse glow border mask */
+.glass-card-border-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: radial-gradient(
+    360px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(139, 92, 246, 0.55),
+    rgba(34, 211, 238, 0.32) 38%,
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.glass-card-root:hover .glass-card-border-glow {
+  opacity: 1;
+}
+
+.glass-card-radial-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(139, 92, 246, 0.13),
+    rgba(34, 211, 238, 0.06) 40%,
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.glass-card-root:hover .glass-card-radial-glow {
+  opacity: 1;
+}
+
+/* Graph subtle scanline ambient drift */
+@keyframes graph-drift {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
