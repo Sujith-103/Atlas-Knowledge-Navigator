@@ -10,14 +10,12 @@ import {
   RotateCcw,
   Maximize2,
   X,
-  Compass,
-  FileText,
-  Sparkles as SparklesIcon,
-  ArrowRight,
+  TrendingUp,
   Database,
   Layers,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import { NodeLineGraph } from "./NodeLineGraph";
 import {
   GRAPH_CATEGORY_COLORS,
   type GraphEdge3D,
@@ -680,17 +678,6 @@ export function KnowledgeGraph3D({
     ? graph.nodes.find((n) => n.id === selectedId) ?? null
     : null;
 
-  const connectedEdges = useMemo(() => {
-    if (!selectedNode) return [];
-    return graph.edges
-      .filter((e) => e.source === selectedNode.id || e.target === selectedNode.id)
-      .map((edge) => {
-        const otherId = edge.source === selectedNode.id ? edge.target : edge.source;
-        const otherNode = graph.nodes.find((n) => n.id === otherId);
-        return { edge, node: otherNode };
-      });
-  }, [graph.edges, graph.nodes, selectedNode]);
-
   const normalizedQuery = query.trim().toLowerCase();
   const matches = normalizedQuery
     ? graph.nodes
@@ -907,12 +894,12 @@ export function KnowledgeGraph3D({
           </div>
         </div>
 
-        {/* Right Node Inspector */}
+        {/* Right Panel: Interactive Node Line Graph */}
         <aside className="flex h-full min-h-0 flex-col border-t border-white/[0.08] bg-[#080C18]/78 backdrop-blur-xl lg:overflow-hidden lg:border-l lg:border-t-0">
           <div className="flex shrink-0 items-center justify-between border-b border-white/[0.07] px-5 py-3.5">
             <div className="flex items-center gap-2 font-mono text-[11px] tracking-[0.18em] text-[#94A3B8] uppercase">
-              <Compass className="h-3.5 w-3.5 text-[#22D3EE]" />
-              <span>3D Node Inspector</span>
+              <TrendingUp className="h-3.5 w-3.5 text-[#22D3EE]" />
+              <span>Node Line Graph</span>
             </div>
             {selectedNode && (
               <button
@@ -928,19 +915,19 @@ export function KnowledgeGraph3D({
 
           <div data-lenis-prevent className="min-h-0 flex-1 overflow-y-auto p-5">
             <AnimatePresence mode="wait">
-              {selectedNode ? (
-                <motion.div
-                  key={selectedNode.id}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.26, ease: ATLAS_EASE }}
-                  className="flex flex-col gap-5"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
+              <motion.div
+                key={selectedNode?.id ?? "overview"}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: ATLAS_EASE }}
+                className="flex flex-col gap-4"
+              >
+                {selectedNode ? (
+                  <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span
-                        className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em]"
+                        className="rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-medium uppercase tracking-[0.12em]"
                         style={{
                           color: (
                             GRAPH_CATEGORY_COLORS[selectedNode.category] ??
@@ -961,133 +948,49 @@ export function KnowledgeGraph3D({
                           GRAPH_CATEGORY_COLORS.concept
                         ).label}
                       </span>
-                      <span className="font-mono text-[10px] text-[#64748B]">
-                        {selectedNode.cluster}
+                      <span className="font-mono text-[9.5px] text-[#64748B]">
+                        {selectedNode.documentsIndexed.toLocaleString()} doc
+                        {selectedNode.documentsIndexed === 1 ? "" : "s"}
                       </span>
                     </div>
-
-                    <h3 className="font-display mt-3 text-xl font-semibold tracking-[-0.02em] text-[#F8FAFC]">
+                    <h3 className="font-display mt-2 text-lg font-semibold leading-tight tracking-[-0.02em] text-[#F8FAFC]">
                       {selectedNode.label}
                     </h3>
-                    <p className="mt-1 font-mono text-[10px] text-[#64748B]">
+                    <p className="mt-1 font-mono text-[9.5px] text-[#64748B]">
                       XYZ ({selectedNode.position.x.toFixed(2)}, {selectedNode.position.y.toFixed(2)},{" "}
                       {selectedNode.position.z.toFixed(2)})
                     </p>
-                    <p className="mt-2.5 text-[13px] leading-relaxed text-[#94A3B8]">
-                      {selectedNode.summary}
-                    </p>
-                  </div>
-
-                  {/* Metrics */}
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#64748B]">
-                        <FileText className="h-3 w-3 text-[#8B5CF6]" />
-                        Documents
-                      </div>
-                      <p className="font-display mt-1 text-lg font-semibold text-[#F8FAFC]">
-                        {selectedNode.documentsIndexed.toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
-                      <div className="flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#64748B]">
-                        <SparklesIcon className="h-3 w-3 text-[#22D3EE]" />
-                        Confidence
-                      </div>
-                      <p className="font-display mt-1 text-lg font-semibold text-[#F8FAFC]">
-                        {Math.round(selectedNode.confidence * 100)}%
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Source document attribution (real live uploads) */}
-                  {selectedNode.sourceDocuments && selectedNode.sourceDocuments.length > 0 && (
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#64748B]">
-                        Source Documents
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
+                    {selectedNode.sourceDocuments && selectedNode.sourceDocuments.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
                         {selectedNode.sourceDocuments.map((doc) => (
                           <span
                             key={doc}
-                            className="rounded-lg border border-emerald-400/25 bg-emerald-500/10 px-2.5 py-1 font-mono text-[10px] text-emerald-200"
+                            className="truncate max-w-full rounded-md border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9px] text-emerald-200"
                           >
                             {doc}
                           </span>
                         ))}
                       </div>
-                    </div>
-                  )}
-
-                  {/* Key Insights */}
-                  {selectedNode.keyInsights.length > 0 && (
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#64748B]">
-                        Key Insights
-                      </p>
-                      <ul className="mt-2.5 space-y-2">
-                        {selectedNode.keyInsights.map((insight, i) => (
-                          <li
-                            key={i}
-                            className="flex items-start gap-2.5 text-[12.5px] leading-relaxed text-[#CBD5E1]"
-                          >
-                            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#22D3EE]" />
-                            <span>{insight}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Connected edges */}
-                  <div>
-                    <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#64748B]">
-                      3D Connections ({connectedEdges.length})
+                    )}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+                    <p className="font-display text-sm font-semibold text-[#F8FAFC]">
+                      Graph Overview
                     </p>
-                    <div className="mt-2.5 flex flex-col gap-1.5">
-                      {connectedEdges.map(({ edge, node: target }) => {
-                        if (!target) return null;
-                        return (
-                          <button
-                            key={edge.id}
-                            type="button"
-                            onClick={() => setSelectedId(target.id)}
-                            className="group flex items-center justify-between rounded-xl border border-white/[0.06] bg-white/[0.025] px-3 py-2 text-left transition-all hover:border-[#22D3EE]/35 hover:bg-white/[0.055]"
-                          >
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-medium text-[#E2E8F0] group-hover:text-[#F8FAFC]">
-                                {target.label}
-                              </p>
-                              <p className="font-mono text-[9.5px] text-[#64748B]">
-                                {edge.relation}
-                              </p>
-                            </div>
-                            <ArrowRight className="ml-2 h-3.5 w-3.5 shrink-0 text-[#64748B] transition-transform group-hover:translate-x-0.5 group-hover:text-[#22D3EE]" />
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">
+                      Click any 3D orb or chart point to inspect its relationship weight curve.
+                    </p>
                   </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="empty"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex h-full min-h-[240px] flex-col items-center justify-center text-center"
-                >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.09] bg-white/[0.03] text-[#8B5CF6]">
-                    <Compass className="h-5 w-5" />
-                  </div>
-                  <p className="font-display mt-4 text-sm font-medium text-[#F8FAFC]">
-                    Select any 3D node
-                  </p>
-                  <p className="mt-1.5 max-w-[230px] text-xs leading-relaxed text-[#64748B]">
-                    Click an orb in 3D space to smoothly focus the camera, illuminate neighbors, and inspect relationships.
-                  </p>
-                </motion.div>
-              )}
+                )}
+
+                <NodeLineGraph
+                  graphNodes={graph.nodes}
+                  graphEdges={graph.edges}
+                  selectedNode={selectedNode}
+                  onSelectNode={(id) => setSelectedId(id)}
+                />
+              </motion.div>
             </AnimatePresence>
           </div>
         </aside>

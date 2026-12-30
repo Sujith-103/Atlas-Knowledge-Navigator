@@ -77,7 +77,7 @@ export function GraphShowcase() {
   return (
     <section
       id="experience"
-      className="relative w-full overflow-hidden bg-[#070A16] py-24 sm:py-32 lg:py-36"
+      className="relative w-full overflow-hidden bg-transparent py-24 sm:py-32 lg:py-36"
     >
       {/* Subtle section boundary glow */}
       <div

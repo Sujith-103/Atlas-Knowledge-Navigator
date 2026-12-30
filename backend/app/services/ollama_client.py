@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 
@@ -80,6 +80,14 @@ def slugify_entity_id(name: str) -> str:
     return slug[:64] or "entity"
 
 
+def _sanitize_text_for_ollama(text: str, max_chars: int = 3200) -> str:
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[:max_chars]
+    return cleaned or "empty passage"
+
+
 class OllamaClient:
     def __init__(
         self,
@@ -122,20 +130,63 @@ class OllamaClient:
                 "error": str(exc),
             }
 
-    async def embed_texts(self, texts: list[str]) -> list[list[float]]:
+    async def _post_embed_batch(
+        self,
+        client: httpx.AsyncClient,
+        batch: list[str],
+    ) -> list[list[float]]:
+        res = await client.post(
+            f"{self.base_url}/api/embed",
+            json={
+                "model": self.embed_model,
+                "input": batch,
+                "truncate": True,
+            },
+        )
+        if res.status_code >= 400:
+            raise RuntimeError(
+                f"Ollama /api/embed HTTP {res.status_code}: {res.text[:300]}"
+            )
+        payload = res.json()
+        embeddings = payload.get("embeddings")
+        if not isinstance(embeddings, list) or len(embeddings) != len(batch):
+            raise RuntimeError("Ollama /api/embed returned unexpected embedding shape.")
+        return embeddings
+
+    async def embed_texts(
+        self,
+        texts: list[str],
+        batch_size: int = 16,
+        on_progress: Callable[[int, int], None] | None = None,
+    ) -> list[list[float]]:
         if not texts:
             return []
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            res = await client.post(
-                f"{self.base_url}/api/embed",
-                json={"model": self.embed_model, "input": texts},
-            )
-            res.raise_for_status()
-            payload = res.json()
-            embeddings = payload.get("embeddings")
-            if not isinstance(embeddings, list) or len(embeddings) != len(texts):
-                raise RuntimeError("Ollama /api/embed returned unexpected embedding shape.")
-            return embeddings
+
+        sanitized = [_sanitize_text_for_ollama(t, max_chars=3200) for t in texts]
+        total = len(sanitized)
+        all_embeddings: list[list[float]] = []
+
+        async with httpx.AsyncClient(timeout=180.0) as client:
+            for start in range(0, total, max(batch_size, 1)):
+                batch = sanitized[start : start + batch_size]
+                try:
+                    batch_embs = await self._post_embed_batch(client, batch)
+                except RuntimeError:
+                    # Fallback per-item with tighter truncation if a dense/noisy PDF page blew context
+                    batch_embs = []
+                    for item in batch:
+                        try:
+                            single = await self._post_embed_batch(client, [item])
+                        except RuntimeError:
+                            shortened = _sanitize_text_for_ollama(item, max_chars=1000)
+                            single = await self._post_embed_batch(client, [shortened])
+                        batch_embs.extend(single)
+
+                all_embeddings.extend(batch_embs)
+                if on_progress is not None:
+                    on_progress(len(all_embeddings), total)
+
+        return all_embeddings
 
     async def extract_graph(self, chunk_text: str) -> ChunkExtractionResult:
         async with httpx.AsyncClient(timeout=120.0) as client:

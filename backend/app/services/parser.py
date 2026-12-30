@@ -34,7 +34,11 @@ def extract_text(filename: str, raw_bytes: bytes) -> str:
     else:
         text = _extract_plain(filename, raw_bytes)
 
-    cleaned = "\n".join(line.strip() for line in text.splitlines() if line.strip())
+    cleaned = "\n".join(
+        line.replace("\x00", "").strip()
+        for line in text.replace("\x00", "").splitlines()
+        if line.strip()
+    )
     if not cleaned:
         raise DocumentParseError(f"No extractable text found in '{filename}'.")
     return cleaned

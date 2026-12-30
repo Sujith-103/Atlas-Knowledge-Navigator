@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     max_upload_mb: int = 25
     chunk_size: int = 900
     chunk_overlap: int = 150
+    embed_batch_size: int = 16
+    max_graph_chunks: int = 12
 
     @property
     def cors_origin_list(self) -> list[str]:

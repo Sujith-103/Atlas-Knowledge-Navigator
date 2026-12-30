@@ -87,51 +87,78 @@ async def process_document_pipeline(doc_id: str, filename: str, raw_bytes: bytes
         if not chunks:
             raise ValueError(f"Document '{filename}' produced zero chunks.")
 
+        def _on_embed_progress(done: int, total: int) -> None:
+            pct = 18 + int((done / max(total, 1)) * 30)
+            _update_doc(
+                doc_id,
+                status="embedding",
+                stage=f"Embedding chunks ({done}/{total}) via {settings.ollama_embed_model}",
+                progress=min(pct, 48),
+                chunk_count=total,
+            )
+
         _update_doc(
             doc_id,
             status="embedding",
-            stage=f"Embedding {len(chunks)} chunks via {settings.ollama_embed_model}",
-            progress=30,
+            stage=f"Embedding chunks (0/{len(chunks)}) via {settings.ollama_embed_model}",
+            progress=18,
             chunk_count=len(chunks),
         )
-        chunk_embeddings = await ollama_client.embed_texts([c.content for c in chunks])
+        chunk_embeddings = await ollama_client.embed_texts(
+            [c.content for c in chunks],
+            batch_size=settings.embed_batch_size,
+            on_progress=_on_embed_progress,
+        )
         if chunk_embeddings and len(chunk_embeddings[0]) != settings.embedding_dim:
             raise RuntimeError(
                 f"Embedding dimension mismatch: expected {settings.embedding_dim}, got {len(chunk_embeddings[0])}."
             )
 
-        chunk_ids: list[str] = []
+        chunk_ids: list[str] = [str(uuid.uuid4()) for _ in chunks]
+        chunk_rows = [
+            (cid, doc_id, chunk.index, chunk.content, chunk.char_start, chunk.char_end, emb)
+            for cid, chunk, emb in zip(chunk_ids, chunks, chunk_embeddings)
+        ]
         with get_conn(register_pgvector=True) as conn:
             with conn.cursor() as cur:
-                for chunk, emb in zip(chunks, chunk_embeddings):
-                    cid = str(uuid.uuid4())
-                    chunk_ids.append(cid)
-                    cur.execute(
-                        """
-                        INSERT INTO document_chunks (id, document_id, chunk_index, content, char_start, char_end, embedding)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
-                        """,
-                        (cid, doc_id, chunk.index, chunk.content, chunk.char_start, chunk.char_end, emb),
-                    )
+                cur.executemany(
+                    """
+                    INSERT INTO document_chunks (id, document_id, chunk_index, content, char_start, char_end, embedding)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    chunk_rows,
+                )
+
+        # Sample evenly across very large textbooks so local Qwen stays responsive while still embedding 100% of chunks
+        total_chunks = len(chunks)
+        max_graph = max(settings.max_graph_chunks, 1)
+        if total_chunks > max_graph:
+            step = (total_chunks - 1) / max(max_graph - 1, 1)
+            selected_indices = sorted({round(i * step) for i in range(max_graph)})
+            graph_pairs = [(chunks[i], chunk_ids[i]) for i in selected_indices]
+            sampled_note = " sampled"
+        else:
+            graph_pairs = list(zip(chunks, chunk_ids))
+            sampled_note = ""
 
         _update_doc(
             doc_id,
             status="extracting_graph",
-            stage=f"Extracting entities via {settings.ollama_llm_model}",
+            stage=f"Extracting entities (0/{len(graph_pairs)}{sampled_note}) via {settings.ollama_llm_model}",
             progress=52,
         )
 
-        # Extract structured entities & relationships per chunk
+        # Extract structured entities & relationships per selected chunk
         merged_entities: dict[str, dict] = {}
         entity_chunk_links: set[tuple[str, str]] = set()
         merged_rels: dict[tuple[str, str, str], dict] = {}
 
-        for idx, (chunk, cid) in enumerate(zip(chunks, chunk_ids)):
-            pct = 52 + int(((idx + 1) / max(len(chunks), 1)) * 34)
+        for idx, (chunk, cid) in enumerate(graph_pairs):
+            pct = 52 + int(((idx + 1) / max(len(graph_pairs), 1)) * 34)
             _update_doc(
                 doc_id,
                 status="extracting_graph",
-                stage=f"Extracting graph ({idx + 1}/{len(chunks)}) via {settings.ollama_llm_model}",
+                stage=f"Extracting graph ({idx + 1}/{len(graph_pairs)}{sampled_note}) via {settings.ollama_llm_model}",
                 progress=min(pct, 88),
             )
             result = await ollama_client.extract_graph(chunk.content)

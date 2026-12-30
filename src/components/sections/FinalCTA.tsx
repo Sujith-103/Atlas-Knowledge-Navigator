@@ -1,16 +1,10 @@
 "use client";
 
 import React from "react";
-import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { ATLAS_EASE, ATLAS_VIEWPORT } from "@/lib/animations";
-
-const NeuralCanvas = dynamic(
-  () => import("@/components/3d/NeuralCanvas").then((mod) => mod.NeuralCanvas),
-  { ssr: false }
-);
 
 export function FinalCTA() {
   const scrollToGraph = (e: React.MouseEvent<HTMLElement>) => {
@@ -25,24 +19,11 @@ export function FinalCTA() {
   };
 
   return (
-    <section className="relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden bg-[#050711] py-28 sm:py-36">
-      {/* Subtle 3D Neural background */}
-      <div className="pointer-events-none absolute inset-0 z-0 opacity-90">
-        <NeuralCanvas variant="cta" className="h-full w-full" />
-      </div>
-
-      {/* Atmospheric radial glow */}
+    <section className="relative flex min-h-[78vh] w-full items-center justify-center overflow-hidden bg-transparent py-28 sm:py-36">
+      {/* Subtle atmospheric radial glow over global Hero animated 3D background */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(circle_at_50%_50%,rgba(139,92,246,0.22),rgba(59,130,246,0.1)_32%,rgba(34,211,238,0.05)_50%,transparent_72%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(ellipse_at_center,transparent_25%,#050711_86%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-28 bg-gradient-to-b from-[#050711] to-transparent"
+        className="pointer-events-none absolute inset-0 z-[1] bg-[radial-gradient(circle_at_50%_50%,rgba(139,92,246,0.2),rgba(59,130,246,0.09)_34%,rgba(34,211,238,0.04)_52%,transparent_72%)]"
       />
 
       <motion.div
@@ -63,7 +44,7 @@ export function FinalCTA() {
           <span className="atlas-gradient-text-animated">with a connection.</span>
         </h2>
 
-        <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-[#94A3B8] sm:text-lg">
+        <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-[#CBD5E1]/85 sm:text-lg">
           Build your knowledge universe. Discover relationships. Think beyond boundaries.
         </p>
 

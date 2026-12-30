@@ -26,7 +26,7 @@ export function Footer() {
   };
 
   return (
-    <footer className="relative border-t border-white/[0.08] bg-[#050711]">
+    <footer className="relative border-t border-white/[0.08] bg-[#050711]/55 backdrop-blur-xl">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#8B5CF6]/45 to-transparent"

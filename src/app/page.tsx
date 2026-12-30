@@ -1,6 +1,7 @@
 import React from "react";
 import { LoadingScreen } from "@/components/ui/LoadingScreen";
 import { Navbar } from "@/components/layout/Navbar";
+import { GlobalHeroBackground } from "@/components/3d/GlobalHeroBackground";
 import { Hero } from "@/components/sections/Hero";
 import { Features } from "@/components/sections/Features";
 import { GraphShowcase } from "@/components/sections/GraphShowcase";
@@ -12,15 +13,18 @@ export default function HomePage() {
   return (
     <>
       <LoadingScreen />
+      <GlobalHeroBackground />
       <Navbar />
-      <main className="relative flex min-h-screen flex-col bg-[#050711]">
+      <main className="relative z-10 flex min-h-screen flex-col bg-transparent">
         <Hero />
         <Features />
         <GraphShowcase />
         <Technology />
         <FinalCTA />
       </main>
-      <Footer />
+      <div className="relative z-10">
+        <Footer />
+      </div>
     </>
   );
 }
